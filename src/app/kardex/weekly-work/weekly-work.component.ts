@@ -1,6 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { HttpHeaders } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin, Observable, of } from 'rxjs';
 import { map, tap } from 'rxjs/operators';
 
@@ -48,13 +48,24 @@ export class WeeklyWorkComponent implements OnInit {
   constructor(
     private contractService: ContractService,
     private authenticationToken: AuthenticationToken,
-    private router: Router
+    private router: Router,
+    private activatedRoute: ActivatedRoute,
   ) {}
 
   ngOnInit(): void {
     const today = new Date();
     const todayUtc = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
     this.currentWeekStart = this.mondayOfWeek(todayUtc);
+    // Inicio puede abrir una semana y un almacén concretos, sin cambiar el rango por defecto.
+    const weekStart = this.activatedRoute.snapshot.queryParamMap.get('weekStart');
+    if (weekStart && /^\d{4}-\d{2}-\d{2}$/.test(weekStart)) {
+      const requested = new Date(`${weekStart}T00:00:00Z`);
+      if (!isNaN(requested.getTime()) && requested.toISOString().slice(0, 10) === weekStart) {
+        this.currentWeekStart = this.mondayOfWeek(requested);
+      }
+    }
+    const warehouse = Number(this.activatedRoute.snapshot.queryParamMap.get('warehouse'));
+    if (warehouse === 1 || warehouse === 2) this.selectedWarehouse = warehouse;
     this.loadWeekView(this.currentWeekStart);
   }
 

@@ -1,161 +1,73 @@
 <div class="home-wrap">
+  <header class="home-header">
+    <div><p class="eyebrow">Inicio / Organización</p><h1>Organización de la semana</h1><p class="muted">Instalaciones programadas y mobiliario a revisar.</p></div>
+    <button type="button" class="btn btn-outline-primary" (click)="loadWeek()" [disabled]="isLoading" aria-label="Actualizar resumen semanal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.5 8a7 7 0 0 1 11.8-3L20 8M4 16l2.7 3A7 7 0 0 0 18.5 16"/></svg> Actualizar</button>
+  </header>
 
-  <div *ngIf="isLoading" class="home-loading">
-    <div class="spinner-border" role="status"></div>
-    <span>Cargando resumen…</span>
-  </div>
+  <section class="period-bar" aria-label="Semana de organización">
+    <div><strong>{{ weekRangeLabel }}</strong><span>De lunes a domingo · Según fecha de instalación</span></div>
+    <nav class="week-nav" aria-label="Cambiar semana">
+      <button type="button" class="week-button" (click)="changeWeek(-1)" [disabled]="isLoading" aria-label="Semana anterior">← <span>Anterior</span></button>
+      <button type="button" class="week-button current" (click)="goToCurrentWeek()" [disabled]="isLoading || isCurrentWeek">Semana actual</button>
+      <button type="button" class="week-button" (click)="changeWeek(1)" [disabled]="isLoading" aria-label="Semana siguiente"><span>Siguiente</span> →</button>
+    </nav>
+  </section>
 
-  <div *ngIf="!isLoading && loadError" class="home-error">
-    No se pudo cargar el resumen. Intenta recargar la página.
-  </div>
+  <div *ngIf="isLoading" class="loading-state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando organización semanal…</div>
+  <div *ngIf="!isLoading && loadError" class="notice error" role="alert"><strong>No se pudo cargar la semana.</strong><span>No hay información suficiente para mostrar la agenda.</span><button type="button" class="btn btn-outline-primary" (click)="loadWeek()">Reintentar</button></div>
 
   <ng-container *ngIf="!isLoading && !loadError">
+    <section class="summary-grid" aria-label="Resumen de toda la semana">
+      <div class="summary-card"><span>Contratos con instalación</span><strong>{{ contractsCount }}</strong><small>Dentro de toda la semana</small></div>
+      <div class="summary-card"><span>Días con instalaciones</span><strong>{{ installationDaysCount }}</strong><small>De lunes a domingo</small></div>
+      <div class="summary-card explanation"><h2>Qué muestra esta agenda</h2><p>Cliente, contrato, dirección y almacenes del mobiliario.</p><small>Las entregas y los recojos se consultan en Programación.</small></div>
+    </section>
 
-    <div class="topbar">
-      <div>
-        <div class="eyebrow">Inicio · {{ todayLabel }}</div>
-        <h1>Resumen de esta semana</h1>
+    <section class="panel daily-chart" aria-labelledby="daily-chart-title">
+      <div class="panel-heading"><div><h2 id="daily-chart-title">Contratos con instalación por día</h2><p class="muted">Cada contrato cuenta una vez, aunque use varios almacenes. Selecciona un día para ver su agenda.</p></div><button *ngIf="selectedDay" type="button" class="text-button" (click)="selectedDay = null">Ver toda la semana</button></div>
+      <div class="day-bars" role="group" aria-label="Filtrar agenda por día">
+        <button type="button" class="day-column" *ngFor="let day of days" [class.selected]="selectedDay === day.date" [class.today]="day.isToday" [attr.aria-pressed]="selectedDay === day.date" [attr.aria-label]="day.label + ': ' + day.contracts.length + ' contratos'" (click)="selectDay(day)">
+          <span class="bar-count">{{ day.contracts.length }}</span><span class="bar-track"><span class="bar-fill" [style.height.%]="day.contracts.length / maxDailyCount * 100"></span></span><span class="bar-day">{{ day.shortLabel }} {{ day.number }}</span><small *ngIf="day.isToday">Hoy</small>
+        </button>
       </div>
-    </div>
+    </section>
 
-    <!-- KPIs -->
-    <div class="kpi-grid">
-      <div class="kpi">
-        <div class="label">Contratos este mes</div>
-        <div class="value">{{ contractsThisMonth }}</div>
-        <div class="sub">con evento en {{ currentMonthLabel }}</div>
-      </div>
-      <div class="kpi">
-        <div class="label">Eventos esta semana</div>
-        <div class="value">{{ eventsThisWeek }}</div>
-        <div class="sub">{{ weekRangeLabel }}</div>
-      </div>
-      <div class="kpi">
-        <div class="label">Cotizaciones del mes</div>
-        <div class="value">{{ quotationsThisMonth }}</div>
-        <div class="sub">generadas este mes</div>
-      </div>
-      <div class="kpi">
-        <div class="label">Conversión a contrato</div>
-        <div class="value">{{ conversionRate !== null ? (conversionRate + '%') : '—' }}</div>
-        <span class="delta up" *ngIf="conversionDeltaPts !== null && conversionDeltaPts >= 0">▲ {{ conversionDeltaPts }} pts vs mes anterior</span>
-        <span class="delta down" *ngIf="conversionDeltaPts !== null && conversionDeltaPts < 0">▼ {{ conversionDeltaAbs }} pts vs mes anterior</span>
-        <div class="sub" *ngIf="conversionRate === null">sin cotizaciones este mes</div>
-      </div>
-    </div>
-
-    <!-- Contratos por estado + Esta semana -->
-    <div class="row-2">
-      <div class="panel">
-        <div class="panel-head">
-          <h2>Contratos por estado</h2>
-          <span class="meta">{{ currentYear }}</span>
-        </div>
-        <div class="status-list">
-          <div class="status-row" *ngFor="let s of statusCounts">
-            <span class="status-label">{{ s.label }}</span>
-            <div class="status-track"><div class="status-fill" [ngClass]="s.cssClass" [style.width.%]="s.pct"></div></div>
-            <span class="status-count">{{ s.count }}</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-head">
-          <h2>Esta semana</h2>
-          <span class="meta">{{ weekRangeLabel }}</span>
-        </div>
-
-        <p *ngIf="agenda.length === 0" class="empty-note">No hay movimientos de mobiliario programados esta semana.</p>
-
-        <ul class="agenda-list" *ngIf="agenda.length > 0">
-          <li class="agenda-row" *ngFor="let a of agenda.slice(0, 6)">
-            <div class="agenda-day">{{ a.dayLabel }}<b>{{ a.dayNumber }}</b></div>
-            <div>
-              <div class="agenda-name">{{ a.customerName || a.codContract }}</div>
-              <div class="agenda-sub">{{ a.address }}</div>
+    <div class="organization-grid">
+      <section class="panel agenda" aria-labelledby="agenda-title">
+        <div class="panel-heading"><div><h2 id="agenda-title">Agenda de instalaciones</h2><p class="muted">{{ selectedDay ? selectedDayLabel : 'Agrupada por fecha de instalación' }}</p></div></div>
+        <div *ngIf="actionError" class="notice error" role="alert">{{ actionError }}</div>
+        <p *ngIf="!contractsCount" class="empty-state">No hay instalaciones con mobiliario registradas para esta semana.</p>
+        <div class="agenda-table" *ngIf="contractsCount">
+          <div class="table-head"><span>Cliente y contrato</span><span>Dirección del evento</span><span>Almacenes</span><span class="visually-hidden">Detalle</span></div>
+          <section *ngFor="let day of visibleDays" class="agenda-day">
+            <h3 [class.today-heading]="day.isToday">{{ day.label }} <span *ngIf="day.isToday">Hoy</span></h3>
+            <p *ngIf="!day.contracts.length" class="empty-day">No hay instalaciones registradas para este día.</p>
+            <div class="agenda-row" *ngFor="let item of day.contracts">
+              <div><strong>{{ item.customerName || 'Cliente no registrado' }}</strong><span class="contract-code">{{ item.codContract }}</span></div>
+              <div class="address">{{ item.address || 'Sin dirección registrada' }}<small *ngIf="item.district">{{ item.district }}</small></div>
+              <div class="warehouse-chips"><button *ngFor="let warehouse of item.warehouses" type="button" (click)="openWeeklyFurniture(warehouse)" [attr.aria-label]="'Ver mobiliario semanal del almacén ' + warehouse">Almacén {{ warehouse }}</button></div>
+              <button type="button" class="open-contract" (click)="openContract(item)" [disabled]="!!openingContractId" [attr.aria-label]="'Ver contrato ' + item.codContract"><span *ngIf="openingContractId !== item.contractId">↗</span><span *ngIf="openingContractId === item.contractId" class="spinner-border spinner-border-sm" aria-hidden="true"></span></button>
             </div>
-            <span class="wh-chip">Almacén {{ a.warehouse }}</span>
-          </li>
-        </ul>
-        <div class="panel-foot" *ngIf="agenda.length > 6">+{{ agenda.length - 6 }} contratos más esta semana</div>
+          </section>
+        </div>
+      </section>
 
-        <div class="alert-strip" *ngIf="stockAlert">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.86 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.86a2 2 0 0 0-3.4 0Z"/></svg>
-          <div>
-            <div class="t">Faltan {{ stockOverage }} de "{{ stockAlert?.description }}"</div>
-            <div class="d">{{ stockAlert?.demand }} reservadas · {{ stockAlert?.stock }} disponibles</div>
-          </div>
-        </div>
-        <div class="ok-strip" *ngIf="!stockAlert && agenda.length > 0">
-          Sin conflictos de stock detectados esta semana.
-        </div>
-      </div>
+      <aside class="side-panels">
+        <section class="panel stock-panel" [class.stock-warning]="stockAlert" [class.stock-ok]="!stockAlert && !stockError && contractsCount">
+          <h2>{{ stockAlert ? 'Aviso de stock' : 'Revisión de stock' }}</h2><p class="muted">Según la agenda semanal</p>
+          <div *ngIf="stockError" class="notice error" role="alert"><strong>No se pudo comprobar todo el stock.</strong><span>El catálogo no está disponible o falta algún mobiliario.</span><button type="button" class="text-button" (click)="loadWeek()">Reintentar</button></div>
+          <ng-container *ngIf="stockAlert as alert">
+            <h3 class="stock-name">{{ alert.description }}</h3>
+            <dl class="stock-values"><div><dt>Demanda máxima por día</dt><dd>{{ alert.demand }} unidades</dd></div><div><dt>Stock de catálogo</dt><dd>{{ alert.stock }} unidades</dd></div></dl>
+            <p class="stock-difference">Revisar diferencia: {{ alert.demand - alert.stock }} unidades</p>
+            <button type="button" class="btn btn-outline-primary" (click)="openAvailability()">Consultar disponibilidad actual</button>
+          </ng-container>
+          <p *ngIf="!stockAlert && !stockError && contractsCount" class="stock-result">✓ Sin diferencias detectadas en el resumen semanal.</p>
+          <p *ngIf="!stockAlert && !stockError && !contractsCount" class="muted">No hay demanda de instalaciones para comparar esta semana.</p>
+          <p class="stock-note">Compara la demanda diaria de instalaciones con el stock registrado. La disponibilidad actual incluye reservas entre instalación y recojo y se consulta por separado.</p>
+        </section>
+        <section class="panel quick-links"><h2>Accesos de organización</h2><button type="button" class="quick-link" (click)="openProgramming()">Ver programación completa <span aria-hidden="true">→</span></button><small>Programación conserva su semana operativa de martes a lunes.</small><button type="button" class="quick-link" (click)="openWeeklyFurniture()">Consultar mobiliario semanal <span aria-hidden="true">→</span></button><small>Abre la misma semana de lunes a domingo que estás consultando.</small></section>
+      </aside>
     </div>
-
-    <!-- Cotizaciones + contratos por mes -->
-    <div class="row-2b">
-      <div class="panel">
-        <div class="panel-head">
-          <h2>Cotizaciones · este mes</h2>
-        </div>
-
-        <p *ngIf="funnelTotal === 0" class="empty-note">Aún no hay cotizaciones generadas este mes.</p>
-
-        <div class="funnel" *ngIf="funnelTotal > 0">
-          <div class="funnel-stage">
-            <span class="funnel-label">Generadas</span>
-            <div class="funnel-track"><div class="funnel-fill" style="width:100%"></div></div>
-            <div><span class="funnel-count">{{ funnelTotal }}</span><div class="funnel-pct">100%</div></div>
-          </div>
-          <div class="funnel-stage">
-            <span class="funnel-label">En seguimiento</span>
-            <div class="funnel-track"><div class="funnel-fill" [style.width.%]="funnelPct(funnelFollowUp)"></div></div>
-            <div><span class="funnel-count">{{ funnelFollowUp }}</span><div class="funnel-pct">{{ funnelPct(funnelFollowUp) }}%</div></div>
-          </div>
-          <div class="funnel-stage">
-            <span class="funnel-label">Convertidas</span>
-            <div class="funnel-track"><div class="funnel-fill" [style.width.%]="funnelPct(funnelConverted)"></div></div>
-            <div><span class="funnel-count">{{ funnelConverted }}</span><div class="funnel-pct">{{ funnelPct(funnelConverted) }}%</div></div>
-          </div>
-        </div>
-        <div class="panel-foot" *ngIf="staleQuotations > 0">
-          {{ staleQuotations }} cotizaciones llevan <strong>+7 días</strong> sin convertirse, de un total de {{ funnelTotal }}
-        </div>
-      </div>
-
-      <div class="panel chart-card">
-        <div class="panel-head">
-          <h2>Contratos por mes</h2>
-          <span class="meta">{{ currentYear }}</span>
-        </div>
-
-        <p *ngIf="monthPoints.length === 0" class="empty-note">Aún no hay meses cerrados este año para comparar.</p>
-
-        <ng-container *ngIf="monthPoints.length > 0">
-          <div class="legend">
-            <span class="legend-item"><span class="swatch"></span>Contratos {{ currentYear }}</span>
-            <span class="legend-item"><span class="swatch ref"></span>Mismo mes {{ previousYear }}</span>
-          </div>
-          <div class="chart-bars">
-            <div class="chart-col" *ngFor="let mp of monthPoints"
-                 [title]="mp.label + ': ' + mp.current + ' contratos (' + mp.previous + ' en ' + previousYear + ')'">
-              <div class="chart-track">
-                <span class="ref-mark" [style.bottom.%]="barHeightPct(mp.previous)"></span>
-                <span class="chart-fill" [style.height.%]="barHeightPct(mp.current)"></span>
-              </div>
-              <span class="chart-label">{{ mp.label }}</span>
-            </div>
-          </div>
-        </ng-container>
-      </div>
-    </div>
-
-    <app-furniture-ranking></app-furniture-ranking>
-
-    <app-furniture-monthly></app-furniture-monthly>
-
-    <app-district-heatmap></app-district-heatmap>
-
   </ng-container>
 </div>

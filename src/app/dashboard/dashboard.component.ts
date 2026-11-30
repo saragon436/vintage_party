@@ -13,6 +13,10 @@ export class DashboardComponent {
   @Output() customEvent = new EventEmitter<any>();
   constructor(private router: Router, private authenticationToken: AuthenticationToken) { }
 
+  canViewReports(): boolean {
+    return this.authenticationToken.canViewReports();
+  }
+
   isSuperAdmin(): boolean {
     return this.authenticationToken.isSuperAdmin();
   }

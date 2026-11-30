@@ -24,11 +24,13 @@ import { NgSelectModule } from '@ng-select/ng-select';
 // 👉 IMPORTAR DRAG & DROP
 import { DragDropModule } from '@angular/cdk/drag-drop';
 import { SharedModule } from '../shared/shared.module';
+import { ReportsComponent } from './reports/reports.component';
 
 @NgModule({
   declarations: [
     DashboardComponent,
     DashboardHomeComponent,
+    ReportsComponent,
     ContractComponent,
     AccessoryComponent,
     AccessoryAvailabilityComponent,

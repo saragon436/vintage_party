@@ -1,363 +1,181 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { HttpHeaders } from '@angular/common/http';
-import { forkJoin, of } from 'rxjs';
+import { Router } from '@angular/router';
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { forkJoin, of, Subscription } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-
 import { ContractService } from '../../Servicios/contract.service';
-import { QuotationService } from '../../Servicios/quotation.service';
 import { AccessoryService } from '../../Servicios/accessory.service';
 import { AuthenticationToken } from '../../Servicios/autentication-token.service';
 import { WeekSummaryDto, AccessorySummaryDto } from '../../kardex/models/weekly-summary.model';
+import { ContractComponent } from '../../contract/contract.component';
+import { AccessoryAvailabilityComponent } from '../../accessory/accessory-availability/accessory-availability.component';
 
-const MONTH_LABELS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-const MONTH_NAMES_FULL = [
-  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-  'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
-];
-const DAY_LABELS_SHORT = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB'];
-
-const STATUS_META: { key: string; label: string; cssClass: string }[] = [
-  { key: 'Pagado', label: 'Pagado', cssClass: 'good' },
-  { key: 'En Almacen', label: 'En almacén', cssClass: 'active' },
-  { key: 'Por Pagar', label: 'Por pagar', cssClass: 'warn' },
-  { key: 'Archivado', label: 'Archivado', cssClass: 'neutral' },
-  { key: 'Anulado', label: 'Anulado', cssClass: 'bad' },
-];
-
-interface Contract {
-  status: string;
-  eventDate: string;
-}
-
-interface Quotation {
-  createDate: string;
-  status?: string;
-}
-
-interface Accessory {
-  _id: string;
-  description: string;
-  stock: number;
-}
-
-interface StatusCount {
-  label: string;
-  cssClass: string;
-  count: number;
-  pct: number;
-}
-
-interface MonthPoint {
-  label: string;
-  current: number;
-  previous: number;
-}
-
+interface StockItem { _id: string; description: string; stock: number; }
 interface AgendaItem {
-  dayLabel: string;
-  dayNumber: string;
+  contractId: string;
   codContract: string;
   customerName: string;
   address: string;
-  warehouse: number;
+  district: string;
+  warehouses: number[];
 }
-
-interface StockAlert {
-  description: string;
-  demand: number;
-  stock: number;
-}
+interface AgendaDay { date: string; label: string; shortLabel: string; number: number; isToday: boolean; contracts: AgendaItem[]; }
+interface StockNotice extends StockItem { demand: number; }
 
 @Component({
   selector: 'app-dashboard-home',
   templateUrl: './dashboard-home.component.html',
   styleUrls: ['./dashboard-home.component.css'],
 })
-export class DashboardHomeComponent implements OnInit {
-  isLoading = true;
+export class DashboardHomeComponent implements OnInit, OnDestroy {
+  isLoading = false;
   loadError = false;
-  todayLabel = '';
-  currentMonthLabel = '';
-
-  // KPIs
-  contractsThisMonth = 0;
-  eventsThisWeek = 0;
-  quotationsThisMonth = 0;
-  conversionRate: number | null = null;
-  conversionDeltaPts: number | null = null;
-
-  // Contratos por estado
-  statusCounts: StatusCount[] = [];
-
-  // Esta semana
-  agenda: AgendaItem[] = [];
-  weekRangeLabel = '';
-  stockAlert: StockAlert | null = null;
-
-  // Cotizaciones
-  funnelTotal = 0;
-  funnelFollowUp = 0;
-  funnelConverted = 0;
-  staleQuotations = 0;
-
-  // Contratos por mes
-  monthPoints: MonthPoint[] = [];
-
-  currentYear = new Date().getFullYear();
-  previousYear = this.currentYear - 1;
+  stockError = false;
+  actionError = '';
+  openingContractId = '';
+  currentWeekStart = this.mondayOfWeek(this.today());
+  selectedDay: string | null = null;
+  days: AgendaDay[] = [];
+  stockAlert: StockNotice | null = null;
+  private subscriptions = new Subscription();
+  private weekSubscription?: Subscription;
 
   constructor(
     private contractService: ContractService,
-    private quotationService: QuotationService,
     private accessoryService: AccessoryService,
-    private authenticationToken: AuthenticationToken
+    private authenticationToken: AuthenticationToken,
+    private router: Router,
+    private modalService: NgbModal,
   ) {}
 
-  ngOnInit(): void {
-    this.todayLabel = new Date().toLocaleDateString('es-MX', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-    });
-    this.currentMonthLabel = MONTH_NAMES_FULL[new Date().getMonth()];
+  ngOnInit(): void { this.loadWeek(); }
+  ngOnDestroy(): void { this.weekSubscription?.unsubscribe(); this.subscriptions.unsubscribe(); }
 
-    const headers = this.buildHeaders();
-    const todayUtc = new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()));
-    const monday = this.mondayOfWeek(todayUtc);
-    const weekMonths = this.monthsInRange(monday, this.addDaysUtc(monday, 6));
-
-    forkJoin({
-      contractsCurrent: this.contractService.getContractsByYear(this.currentYear, headers).pipe(catchError(() => of([] as Contract[]))),
-      contractsPrevious: this.contractService.getContractsByYear(this.previousYear, headers).pipe(catchError(() => of([] as Contract[]))),
-      quotations: this.quotationService.listQuotation(headers, 1, 300).pipe(catchError(() => of({ items: [] as Quotation[] }))),
-      accessories: this.accessoryService.listAccessory(headers).pipe(catchError(() => of([] as Accessory[]))),
-      weeks: forkJoin(
-        weekMonths.map((m) =>
-          this.contractService.getWeeklySummary(m.year, m.month, headers).pipe(catchError(() => of([] as WeekSummaryDto[])))
-        )
-      ),
-    }).subscribe({
-      next: (result) => {
-        this.buildStatusBreakdown(result.contractsCurrent || []);
-        this.buildMonthlyTrend(result.contractsCurrent || [], result.contractsPrevious || []);
-        this.buildQuotationInsights(result.quotations?.items || []);
-        this.buildWeekAgenda(result.weeks || [], monday, result.accessories || []);
-        this.isLoading = false;
-      },
-      error: () => {
-        this.isLoading = false;
-        this.loadError = true;
-      },
-    });
+  get weekKey(): string { return this.dateKey(this.currentWeekStart); }
+  get weekRangeLabel(): string {
+    return `${this.dayLabel(this.currentWeekStart)} – ${this.dayLabel(this.addDays(this.currentWeekStart, 6))}`;
   }
-
-  private buildHeaders(): HttpHeaders {
-    return new HttpHeaders().set('Authorization', 'Bearer ' + this.authenticationToken.myValue);
+  get isCurrentWeek(): boolean { return this.weekKey === this.dateKey(this.mondayOfWeek(this.today())); }
+  get contractsCount(): number { return new Set(this.days.flatMap(day => day.contracts.map(c => c.contractId))).size; }
+  get installationDaysCount(): number { return this.days.filter(day => day.contracts.length > 0).length; }
+  get visibleDays(): AgendaDay[] {
+    return this.selectedDay ? this.days.filter(day => day.date === this.selectedDay) : this.days.filter(day => day.contracts.length > 0);
   }
+  get selectedDayLabel(): string { return this.days.find(day => day.date === this.selectedDay)?.label || ''; }
+  get maxDailyCount(): number { return Math.max(1, ...this.days.map(day => day.contracts.length)); }
 
-  // ===============================
-  // Contratos por estado + contratos este mes
-  // ===============================
-  private buildStatusBreakdown(contracts: Contract[]): void {
-    const counts = new Map<string, number>();
-    contracts.forEach((c) => counts.set(c.status, (counts.get(c.status) || 0) + 1));
-
-    const max = Math.max(1, ...STATUS_META.map((s) => counts.get(s.key) || 0));
-    this.statusCounts = STATUS_META.map((meta) => ({
-      label: meta.label,
-      cssClass: meta.cssClass,
-      count: counts.get(meta.key) || 0,
-      pct: Math.round(((counts.get(meta.key) || 0) / max) * 100),
-    }));
-
-    const today = new Date();
-    this.contractsThisMonth = contracts.filter((c) => {
-      const d = this.parseDate(c.eventDate);
-      return d && d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth();
-    }).length;
+  changeWeek(offset: number): void {
+    if (this.isLoading) return;
+    this.currentWeekStart = this.addDays(this.currentWeekStart, offset * 7);
+    this.loadWeek();
   }
-
-  // ===============================
-  // Contratos por mes (solo meses ya cerrados del año)
-  // ===============================
-  private buildMonthlyTrend(current: Contract[], previous: Contract[]): void {
-    const currentMonthIdx = new Date().getMonth();
-    const points: MonthPoint[] = [];
-    for (let m = 0; m < currentMonthIdx; m++) {
-      points.push({
-        label: MONTH_LABELS[m],
-        current: this.countByMonth(current, this.currentYear, m),
-        previous: this.countByMonth(previous, this.previousYear, m),
-      });
-    }
-    this.monthPoints = points;
+  goToCurrentWeek(): void {
+    if (this.isLoading) return;
+    this.currentWeekStart = this.mondayOfWeek(this.today());
+    this.loadWeek();
   }
+  selectDay(day: AgendaDay): void { this.selectedDay = this.selectedDay === day.date ? null : day.date; }
 
-  private countByMonth(contracts: Contract[], year: number, month: number): number {
-    return contracts.filter((c) => {
-      const d = this.parseDate(c.eventDate);
-      return d && d.getFullYear() === year && d.getMonth() === month;
-    }).length;
-  }
-
-  get maxMonthValue(): number {
-    return Math.max(1, ...this.monthPoints.flatMap((p) => [p.current, p.previous]));
-  }
-
-  barHeightPct(value: number): number {
-    return Math.round((value / this.maxMonthValue) * 100);
-  }
-
-  // ===============================
-  // Cotizaciones + conversión
-  // ===============================
-  private buildQuotationInsights(quotations: Quotation[]): void {
-    const today = new Date();
-    const inMonth = (d: Date | null, year: number, month: number) =>
-      !!d && d.getFullYear() === year && d.getMonth() === month;
-
-    const currentMonthQuotations = quotations.filter((q) =>
-      inMonth(this.parseDate(q.createDate), today.getFullYear(), today.getMonth())
-    );
-    const prevMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-    const prevMonthQuotations = quotations.filter((q) =>
-      inMonth(this.parseDate(q.createDate), prevMonthDate.getFullYear(), prevMonthDate.getMonth())
-    );
-
-    this.quotationsThisMonth = currentMonthQuotations.length;
-    const convertedCurrent = currentMonthQuotations.filter((q) => q.status === 'CONVERTED').length;
-    const convertedPrev = prevMonthQuotations.filter((q) => q.status === 'CONVERTED').length;
-
-    this.conversionRate = currentMonthQuotations.length
-      ? Math.round((convertedCurrent / currentMonthQuotations.length) * 100)
-      : null;
-    const prevRate = prevMonthQuotations.length ? Math.round((convertedPrev / prevMonthQuotations.length) * 100) : null;
-    this.conversionDeltaPts =
-      this.conversionRate !== null && prevRate !== null ? this.conversionRate - prevRate : null;
-
-    this.funnelTotal = currentMonthQuotations.length;
-    this.funnelConverted = convertedCurrent;
-    this.funnelFollowUp = currentMonthQuotations.filter((q) => q.status !== 'CONVERTED').length;
-
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-    this.staleQuotations = currentMonthQuotations.filter((q) => {
-      if (q.status === 'CONVERTED') return false;
-      const d = this.parseDate(q.createDate);
-      return !!d && d < sevenDaysAgo;
-    }).length;
-  }
-
-  funnelPct(count: number): number {
-    return this.funnelTotal ? Math.round((count / this.funnelTotal) * 100) : 0;
-  }
-
-  get conversionDeltaAbs(): number {
-    return Math.abs(this.conversionDeltaPts || 0);
-  }
-
-  get stockOverage(): number {
-    return this.stockAlert ? this.stockAlert.demand - this.stockAlert.stock : 0;
-  }
-
-  // ===============================
-  // Esta semana (agenda + alerta de stock)
-  // ===============================
-  private buildWeekAgenda(weeks: WeekSummaryDto[][], monday: Date, accessories: Accessory[]): void {
-    const daysByDate = new Map<string, AccessorySummaryDto[]>();
-    weeks.forEach((weekList) =>
-      (weekList || []).forEach((w) => (w.days || []).forEach((d) => daysByDate.set(d.date, d.items || [])))
-    );
-
-    const stockById = new Map<string, { description: string; stock: number }>();
-    accessories.forEach((a) => stockById.set(a._id, { description: a.description, stock: a.stock }));
-
-    const seenContracts = new Set<string>();
-    const agenda: AgendaItem[] = [];
-    const maxDemandByAccessory = new Map<string, number>();
-
+  loadWeek(): void {
+    this.weekSubscription?.unsubscribe();
+    this.isLoading = true;
+    this.loadError = false;
+    this.stockError = false;
+    this.actionError = '';
+    this.selectedDay = null;
+    this.stockAlert = null;
+    this.days = [];
+    const headers = this.headers();
+    const months = new Map<string, { year: number; month: number }>();
     for (let i = 0; i < 7; i++) {
-      const date = this.addDaysUtc(monday, i);
-      const dateKey = this.toDateKey(date);
-      const items = daysByDate.get(dateKey) || [];
-
-      const demandToday = new Map<string, number>();
-      items.forEach((item) => {
-        demandToday.set(item.accessoryId, (demandToday.get(item.accessoryId) || 0) + item.amount);
-        const key = `${dateKey}__${item.contractId}`;
-        if (!seenContracts.has(key)) {
-          seenContracts.add(key);
-          agenda.push({
-            dayLabel: DAY_LABELS_SHORT[date.getUTCDay()],
-            dayNumber: String(date.getUTCDate()),
-            codContract: item.codContract,
-            customerName: item.customerName,
-            address: item.address,
-            warehouse: item.warehouse ?? 1,
-          });
-        }
-      });
-      demandToday.forEach((amount, accessoryId) => {
-        maxDemandByAccessory.set(accessoryId, Math.max(maxDemandByAccessory.get(accessoryId) || 0, amount));
-      });
+      const date = this.addDays(this.currentWeekStart, i);
+      months.set(`${date.getUTCFullYear()}-${date.getUTCMonth()}`, { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 });
     }
+    this.weekSubscription = forkJoin({
+      weeks: forkJoin([...months.values()].map(m => this.contractService.getWeeklySummary(m.year, m.month, headers))),
+      accessories: this.accessoryService.listAccessory(headers).pipe(catchError(() => of(null))),
+    }).subscribe({
+      next: ({ weeks, accessories }) => {
+        this.stockError = accessories === null;
+        this.buildAgenda(weeks, accessories || []);
+        this.isLoading = false;
+      },
+      error: () => { this.isLoading = false; this.loadError = true; },
+    });
+  }
 
-    this.agenda = agenda;
-    this.eventsThisWeek = new Set(agenda.map((a) => a.codContract)).size;
+  openProgramming(): void { this.router.navigate(['/dashboard/calendar']); }
+  openWeeklyFurniture(warehouse?: number): void {
+    this.router.navigate(['/dashboard/weekly-work'], { queryParams: {
+      weekStart: this.weekKey, ...(warehouse ? { warehouse } : {}),
+    } });
+  }
+  openContract(item: AgendaItem): void {
+    if (this.openingContractId) return;
+    this.actionError = '';
+    this.openingContractId = item.contractId;
+    this.subscriptions.add(this.contractService.listContractById(item.contractId, this.headers()).subscribe({
+      next: contract => {
+        this.openingContractId = '';
+        const modal = this.modalService.open(ContractComponent, { size: 'xl', scrollable: true, centered: true });
+        modal.componentInstance.initialContract = contract;
+      },
+      error: () => { this.openingContractId = ''; this.actionError = 'No se pudo abrir el contrato. Inténtalo nuevamente.'; },
+    }));
+  }
+  openAvailability(): void {
+    if (!this.stockAlert) return;
+    const modal = this.modalService.open(AccessoryAvailabilityComponent, { size: 'xl', centered: true, scrollable: true });
+    modal.componentInstance.accessory = { _id: this.stockAlert._id, description: this.stockAlert.description, stock: this.stockAlert.stock };
+  }
 
-    const endOfWeek = this.addDaysUtc(monday, 6);
-    this.weekRangeLabel = `${monday.getUTCDate()}–${endOfWeek.getUTCDate()} ${MONTH_LABELS[endOfWeek.getUTCMonth()]}`;
-
-    let worst: StockAlert | null = null;
-    maxDemandByAccessory.forEach((demand, accessoryId) => {
-      const info = stockById.get(accessoryId);
-      if (!info || info.stock >= demand) return;
-      const overage = demand - info.stock;
-      if (!worst || overage > worst.demand - worst.stock) {
-        worst = { description: info.description, demand, stock: info.stock };
+  private buildAgenda(weeks: WeekSummaryDto[][], accessories: StockItem[]): void {
+    const byDate = new Map<string, AccessorySummaryDto[]>();
+    // Un mes puede devolver semanas parciales: la clave por fecha evita contar dos veces un día.
+    weeks.forEach(list => (list || []).forEach(week => (week.days || []).forEach(day => byDate.set(day.date.slice(0, 10), day.items || []))));
+    const catalogue = new Map(accessories.map(item => [String(item._id), item]));
+    const todayKey = this.dateKey(this.today());
+    const maxDemand = new Map<string, number>();
+    this.days = Array.from({ length: 7 }, (_, index) => {
+      const date = this.addDays(this.currentWeekStart, index);
+      const key = this.dateKey(date);
+      const contracts = new Map<string, AgendaItem>();
+      const demand = new Map<string, number>();
+      (byDate.get(key) || []).forEach(item => {
+        const contractId = String(item.contractId || '');
+        if (!contractId) return;
+        let contract = contracts.get(contractId);
+        if (!contract) {
+          contract = { contractId, codContract: item.codContract, customerName: item.customerName, address: item.address,
+            district: item.district, warehouses: [] };
+          contracts.set(contractId, contract);
+        }
+        const warehouse = Number(item.warehouse ?? 1);
+        if (!contract.warehouses.includes(warehouse)) contract.warehouses.push(warehouse);
+        const accessoryId = String(item.accessoryId);
+        demand.set(accessoryId, (demand.get(accessoryId) || 0) + Number(item.amount || 0));
+      });
+      demand.forEach((amount, id) => maxDemand.set(id, Math.max(maxDemand.get(id) || 0, amount)));
+      const rows = [...contracts.values()].sort((a, b) => a.codContract.localeCompare(b.codContract, 'es', { numeric: true }));
+      rows.forEach(row => row.warehouses.sort((a, b) => a - b));
+      return { date: key, label: this.dayLabel(date), shortLabel: date.toLocaleDateString('es-PE', { weekday: 'short', timeZone: 'UTC' }),
+        number: date.getUTCDate(), isToday: key === todayKey, contracts: rows };
+    });
+    maxDemand.forEach((demand, id) => {
+      const item = catalogue.get(id);
+      if (!item) { this.stockError = true; return; }
+      if (demand > item.stock && (!this.stockAlert || demand - item.stock > this.stockAlert.demand - this.stockAlert.stock)) {
+        this.stockAlert = { ...item, demand };
       }
     });
-    this.stockAlert = worst;
   }
-
-  // ===============================
-  // Helpers de fecha (UTC para no arrastrar desfase de huso horario)
-  // ===============================
-  private parseDate(value: string): Date | null {
-    if (!value) return null;
-    const d = new Date(value);
-    return isNaN(d.getTime()) ? null : d;
-  }
-
-  private mondayOfWeek(d: Date): Date {
-    const dayNum = d.getUTCDay() || 7;
-    return this.addDaysUtc(d, -(dayNum - 1));
-  }
-
-  private addDaysUtc(d: Date, days: number): Date {
-    const copy = new Date(d);
-    copy.setUTCDate(copy.getUTCDate() + days);
-    return copy;
-  }
-
-  private toDateKey(d: Date): string {
-    return d.toISOString().substring(0, 10);
-  }
-
-  private monthsInRange(start: Date, end: Date): { year: number; month: number }[] {
-    const months: { year: number; month: number }[] = [];
-    const seen = new Set<string>();
-    let cursor = new Date(start);
-    while (cursor <= end) {
-      const year = cursor.getUTCFullYear();
-      const month = cursor.getUTCMonth() + 1;
-      const key = `${year}-${month}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        months.push({ year, month });
-      }
-      cursor = this.addDaysUtc(cursor, 1);
-    }
-    return months;
+  private headers(): HttpHeaders { return new HttpHeaders().set('Authorization', 'Bearer ' + this.authenticationToken.myValue); }
+  private today(): Date { const now = new Date(); return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())); }
+  private mondayOfWeek(date: Date): Date { return this.addDays(date, -((date.getUTCDay() + 6) % 7)); }
+  private addDays(date: Date, amount: number): Date { const copy = new Date(date); copy.setUTCDate(copy.getUTCDate() + amount); return copy; }
+  private dateKey(date: Date): string { return date.toISOString().slice(0, 10); }
+  private dayLabel(date: Date): string {
+    return date.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   }
 }

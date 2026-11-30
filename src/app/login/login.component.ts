@@ -61,6 +61,7 @@ export class LoginComponent implements OnInit {
           this.authenticationToken.myValue = data.token;
           this.authenticationToken.user = this.username;
           this.authenticationToken.rol = data.user?.rol;
+          this.authenticationToken.permissions = Array.isArray(data.user?.permissions) ? data.user.permissions : [];
 
           // 🔥 Antes: this.route.navigate(['dashboard']);
           // Ahora: navegar a la ruta que vino en redirect o a /dashboard por defecto

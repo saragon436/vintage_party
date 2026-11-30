@@ -25,6 +25,9 @@
           <li class="nav-item">
             <a routerLink='/dashboard/contract' routerLinkActive="active" class="nav-link">Contrato</a>
           </li>
+          <li class="nav-item" *ngIf="canViewReports()">
+            <a routerLink='/dashboard/reports' routerLinkActive="active" class="nav-link">Reportes</a>
+          </li>
           <li class="nav-item">
             <a routerLink='/dashboard/calendar-grouped' routerLinkActive="active" class="nav-link">Agrupados</a>
           </li>

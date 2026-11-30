@@ -12,6 +12,8 @@ import { QuotationComponent } from '../quotation/quotation.component';
 import { UsersComponent } from '../admin/users/users.component';
 import { AuditLogComponent } from '../admin/audit-log/audit-log.component';
 import { SuperAdminGuard } from '../guards/super-admin.guard';
+import { ReportsGuard } from '../guards/reports.guard';
+import { ReportsComponent } from './reports/reports.component';
 
 
 const routes: Routes = [
@@ -25,6 +27,7 @@ const routes: Routes = [
       { path: 'weekly-work', component: WeeklyWorkComponent },  // 👈 NUEVO
       { path: 'calendar-grouped', component: CalendarGroupedComponent },
       { path: 'quotation', component: QuotationComponent },  // 👈 NUEVO
+      { path: 'reports', component: ReportsComponent, canActivate: [ReportsGuard] },
       { path: 'admin/usuarios', component: UsersComponent, canActivate: [SuperAdminGuard] },
       { path: 'admin/auditoria', component: AuditLogComponent, canActivate: [SuperAdminGuard] }
     ]
