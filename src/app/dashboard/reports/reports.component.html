@@ -1,13 +1,21 @@
 <div class="reports-wrap">
-  <p class="eyebrow">Reportes / Rotación de mobiliario</p>
-  <div class="tabs" role="tablist" aria-label="Reportes de rotación">
-    <button type="button" role="tab" [attr.aria-selected]="view === 'top'" [class.active]="view === 'top'" (click)="setView('top')">Más pedidos</button>
-    <button type="button" role="tab" [attr.aria-selected]="view === 'idle'" [class.active]="view === 'idle'" (click)="setView('idle')">Sin movimiento</button>
+  <p class="eyebrow">Reportes</p>
+  <div class="tabs report-sections" role="group" aria-label="Secciones de reportes">
+    <button type="button" [attr.aria-pressed]="section === 'rotation'" [class.active]="section === 'rotation'" (click)="setSection('rotation')">Rotación</button>
+    <button type="button" [attr.aria-pressed]="section === 'amounts'" [class.active]="section === 'amounts'" (click)="setSection('amounts')">Montos y cobros</button>
   </div>
+  <ng-container *ngIf="section === 'rotation'; else amounts">
   <div class="page-heading"><div><h1>{{ view === 'top' ? 'Mobiliarios presentes en más contratos' : 'Mobiliarios sin movimiento' }}</h1><p>{{ view === 'top' ? 'Cada ítem cuenta una vez por contrato. Las unidades no cambian el puesto.' : 'Identifica los mobiliarios activos con cero pedidos en el período elegido.' }}</p></div><button type="button" (click)="reset()">Restablecer filtros</button></div>
 
   <section class="panel filters-panel" aria-label="Filtros del reporte">
     <div class="filters">
+      <div class="field">
+        <span>Vista</span>
+        <div class="segments" role="tablist" aria-label="Reportes de rotación">
+          <button type="button" role="tab" [attr.aria-selected]="view === 'top'" [class.active]="view === 'top'" (click)="setView('top')">Más pedidos</button>
+          <button type="button" role="tab" [attr.aria-selected]="view === 'idle'" [class.active]="view === 'idle'" (click)="setView('idle')">Sin movimiento</button>
+        </div>
+      </div>
       <div class="field" *ngIf="view === 'top'"><span>Período del ranking</span><div class="segments"><button type="button" [class.active]="mode === 'week'" (click)="setMode('week')">Semana</button><button type="button" [class.active]="mode === 'month'" (click)="setMode('month')">Mes</button><button type="button" [class.active]="mode === 'range'" (click)="setMode('range')">Rango</button></div></div>
       <div class="field" *ngIf="view === 'idle'"><span>Período sin pedidos</span><div class="segments"><button type="button" *ngFor="let value of [30,60,90]" [class.active]="days === value" (click)="days = value; load()">{{ value }} días</button></div></div>
       <label class="field" *ngIf="view === 'top' && mode === 'month'">Mes y año<input type="month" [(ngModel)]="month" (change)="load()" min="1900-01" max="2100-12"></label>
@@ -53,6 +61,7 @@
     <div class="notice" *ngIf="view === 'idle'"><strong>¿Qué significa sin movimiento?</strong> No aparece en contratos con evento dentro del período. Una reserva futura se muestra por separado. “Sin historial” se refiere a los contratos disponibles, no a la antigüedad del producto.</div>
     <p class="footnote">Solo mobiliarios activos del catálogo · Un ítem por contrato · Fecha del evento · Se excluyen contratos anulados.</p>
   </ng-container>
+  </ng-container>
 </div>
 
 <ng-template #detailModal let-activeModal>
@@ -75,4 +84,262 @@
 </ng-template>
 <ng-template #contractList let-data="data" let-type="type">
   <ng-container *ngIf="data"><div class="table-scroll"><table><thead><tr><th>Contrato</th><th>Cliente</th><th>Fecha del evento</th><th>Unidades del ítem</th><th>Estado</th></tr></thead><tbody><tr *ngFor="let contract of data.items"><td><button type="button" class="text-button" (click)="openContract(contract.id)">{{ contract.codContract }} ↗</button></td><td>{{ contract.customerName }}</td><td>{{ contract.eventDate | date:'dd/MM/yyyy':'UTC' }}</td><td>{{ contract.units }}</td><td><span class="badge">{{ contract.status }}</span></td></tr><tr *ngIf="!data.items.length"><td colspan="5" class="empty">{{ type === 'future' ? 'Sin reservas futuras registradas.' : 'Sin contratos registrados en esta sección.' }}</td></tr></tbody></table></div><div class="pagination"><small>{{ data.total }} contratos · Página {{ data.page }} de {{ pageCount(data) }}</small><div><button type="button" (click)="modalPage(type, data.page - 1)" [disabled]="data.page <= 1">Anterior</button><button type="button" (click)="modalPage(type, data.page + 1)" [disabled]="data.page >= pageCount(data)">Siguiente</button></div></div></ng-container>
+</ng-template>
+
+<ng-template #amounts>
+  <div class="page-heading">
+    <div>
+      <h1>Montos y cobros</h1>
+      <p>Revisa el avance anual o cambia el período para consultar los movimientos.</p>
+    </div>
+    <button type="button" class="text-button" *ngIf="amountFiltersChanged" (click)="resetAmounts()">Restablecer filtros</button>
+  </div>
+
+  <section class="panel filters-panel" aria-label="Filtros de montos y cobros">
+    <div class="filters">
+      <label class="field">Indicador
+        <select [ngModel]="amountMetric" (ngModelChange)="setAmountMetric($event)">
+          <option value="contracted">Monto contratado</option>
+          <option value="collected">Monto cobrado</option>
+        </select>
+      </label>
+      <label class="field">Período
+        <select [ngModel]="amountDates.mode" (ngModelChange)="setAmountMode($event)">
+          <option value="year">Año</option>
+          <option value="month">Mes</option>
+          <option value="day">Día</option>
+          <option value="range">Rango de fechas</option>
+        </select>
+      </label>
+      <label class="field" *ngIf="amountDates.mode === 'day'">Fecha<input type="date" [(ngModel)]="amountDates.day" (change)="reloadAmounts()"></label>
+      <label class="field" *ngIf="amountDates.mode === 'month'">Mes y año<input type="month" [(ngModel)]="amountDates.month" (change)="reloadAmounts()" min="1900-01" max="2100-12"></label>
+      <label class="field" *ngIf="annualMode">Año del reporte
+        <select [(ngModel)]="amountYear" (ngModelChange)="loadAmounts()">
+          <option *ngFor="let year of reportYears" [ngValue]="year">{{ year }}</option>
+        </select>
+      </label>
+      <ng-container *ngIf="amountDates.mode === 'range'">
+        <label class="field">Desde<input type="date" [(ngModel)]="amountDates.from"></label>
+        <label class="field">Hasta<input type="date" [(ngModel)]="amountDates.to"></label>
+        <button type="button" class="primary" (click)="reloadAmounts()">Aplicar rango</button>
+      </ng-container>
+    </div>
+    <div class="period" *ngIf="amountOverview as data">
+      <strong>{{ data.period.from | date:'dd/MM/yyyy':'UTC' }} – {{ data.period.to | date:'dd/MM/yyyy':'UTC' }}</strong>
+      <small>{{ amountMetric === 'contracted' ? 'Según fecha del evento' + (data.period.to > asOf ? ' · Incluye eventos programados' : '') : 'Según fecha registrada en cada abono' }}</small>
+    </div>
+  </section>
+
+  <section class="panel tracking-panel" *ngIf="showTracking && (amountAnnual || amountLoading)" aria-label="Seguimiento anual">
+    <div class="section-heading">
+      <div>
+        <h2>Seguimiento anual</h2>
+        <p>Compara el avance de este año con el cierre y el mismo corte del año anterior.</p>
+      </div>
+      <button type="button" *ngIf="trackingError" (click)="loadTracking()">Reintentar</button>
+    </div>
+    <p *ngIf="trackingLoading || !amountAnnual" class="empty" role="status">Cargando seguimiento…</p>
+    <p *ngIf="trackingError" class="notice error" role="alert">{{ trackingError }}</p>
+    <ng-container *ngIf="tracking as result">
+      <div class="tracking-result">
+        <div class="tracking-progress">
+          <div>
+            <span>Avance frente al cierre de {{ currentYear - 1 }}</span>
+            <strong *ngIf="result.progress !== null">{{ result.progress | percent:'1.0-1' }}</strong>
+          </div>
+          <ng-container *ngIf="result.progress !== null; else noAnnualTarget">
+            <progress aria-label="Avance frente al cierre del año anterior" max="1"
+              [value]="result.progress < 0 ? 0 : (result.progress > 1 ? 1 : result.progress)"></progress>
+            <small *ngIf="result.remaining; else targetReached">Faltan {{ result.remaining | currency:'PEN':'S/ ' }} para igualar el cierre.</small>
+            <ng-template #targetReached><small>Cierre del año anterior alcanzado.</small></ng-template>
+          </ng-container>
+          <ng-template #noAnnualTarget><small>Sin cierre positivo para calcular el avance.</small></ng-template>
+        </div>
+        <div class="tracking-change">
+          <span>Variación al mismo corte</span>
+          <strong class="amount-variation" [class.amount-growth]="result.difference > 0" [class.amount-decline]="result.difference < 0">
+            {{ result.difference > 0 ? '+' : '' }}{{ result.difference | currency:'PEN':'S/ ' }}
+            <ng-container *ngIf="result.variation !== null"> · {{ result.variation > 0 ? '+' : '' }}{{ result.variation | percent:'1.0-1' }}</ng-container>
+          </strong>
+          <small *ngIf="result.variation === null">Base de S/ 0 para el mismo corte del año anterior.</small>
+        </div>
+      </div>
+      <div class="metrics tracking-metrics">
+        <div class="panel">
+          <span>Acumulado de {{ currentYear }} al {{ result.cutoff | date:'dd/MM':'UTC' }}</span>
+          <strong>{{ result.current | currency:'PEN':'S/ ' }}</strong>
+        </div>
+        <div class="panel">
+          <span>Cierre de {{ currentYear - 1 }}</span>
+          <strong>{{ result.previousTotal | currency:'PEN':'S/ ' }}</strong>
+        </div>
+        <div class="panel">
+          <span>Acumulado de {{ currentYear - 1 }} al {{ result.previousCutoff | date:'dd/MM':'UTC' }}</span>
+          <strong>{{ result.previousComparable | currency:'PEN':'S/ ' }}</strong>
+        </div>
+      </div>
+    </ng-container>
+  </section>
+
+  <div *ngIf="amountLoading && !amountOverview && !showTracking" class="empty" role="status">
+    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando reporte…
+  </div>
+  <div *ngIf="amountError" class="notice error" role="alert">
+    {{ amountError }}
+    <button type="button" (click)="loadAmounts(amountReport?.page || 1, !!amountOverview)">Reintentar</button>
+  </div>
+
+  <ng-container *ngIf="amountOverview as data">
+    <section class="metrics" aria-label="Indicadores de montos y cobros">
+      <div class="panel">
+        <span>{{ amountMetric === 'contracted' ? 'Monto contratado' : 'Monto cobrado' }}</span>
+        <strong>{{ data.amount | currency:'PEN':'S/ ' }}</strong>
+      </div>
+      <div class="panel">
+        <span>{{ amountMetric === 'contracted' ? 'Contratos del período' : 'Abonos del período' }}</span>
+        <strong>{{ data.count | number }}</strong>
+      </div>
+    </section>
+
+    <section class="panel chart">
+      <div class="section-heading">
+        <div>
+          <h2>{{ amountMetric === 'contracted' ? 'Evolución del monto contratado' : 'Evolución de los cobros' }}</h2>
+          <p *ngIf="annualMode || data.count">{{ annualMode ? 'Selecciona un mes para ver sus movimientos o compararlo.' : 'Selecciona una columna para ver su detalle.' }}</p>
+        </div>
+        <span class="badge">Soles (PEN)</span>
+      </div>
+      <div class="amount-chart-scroll" *ngIf="annualMode || data.count; else noAmounts">
+        <small>{{ amountChartMax | currency:'PEN':'S/ ' }}</small>
+        <div class="amount-columns">
+          <button type="button" class="amount-column" *ngFor="let bucket of data.chart"
+            [class.selected]="selectedAmountColumn?.from === bucket.from" [attr.aria-pressed]="selectedAmountColumn?.from === bucket.from"
+            [title]="(bucket.from | date:'dd/MM/yyyy':'UTC') + (bucket.from === bucket.to ? '' : ' – ' + (bucket.to | date:'dd/MM/yyyy':'UTC')) + ' · ' + (bucket.amount | currency:'PEN':'S/ ')"
+            (click)="selectAmountBucket(bucket)">
+            <span class="amount-column-value" aria-hidden="true">{{ bucket.amount | number:'1.2-2' }}</span>
+            <span class="amount-column-track" aria-hidden="true">
+              <span class="amount-zero" [style.top.%]="amountChartZero"></span>
+              <span class="bar-fill amount-fill" [style.height.%]="amountHeight(bucket.amount)"
+                [style.top.%]="amountChartZero - (bucket.amount > 0 ? amountHeight(bucket.amount) : 0)"></span>
+            </span>
+            <span class="amount-column-label" aria-hidden="true">{{ annualMode ? monthName(bucket.from, true) : (bucket.from | date:'dd/MM':'UTC') }}</span>
+            <span class="visually-hidden">
+              <ng-container *ngIf="annualMode; else columnDates">{{ monthName(bucket.from) }} {{ amountYear }}</ng-container>
+              <ng-template #columnDates>{{ bucket.from | date:'dd/MM/yyyy':'UTC' }}<ng-container *ngIf="bucket.from !== bucket.to"> – {{ bucket.to | date:'dd/MM/yyyy':'UTC' }}</ng-container></ng-template>
+              · {{ bucket.amount | currency:'PEN':'S/ ' }}
+            </span>
+          </button>
+        </div>
+        <small>{{ amountChartMin | currency:'PEN':'S/ ' }}</small>
+      </div>
+      <ng-template #noAmounts><p class="empty">No hay {{ amountMetric === 'contracted' ? 'contratos' : 'abonos' }} en el período seleccionado.</p></ng-template>
+    </section>
+
+
+    <ng-container *ngIf="annualMonth as month">
+      <section class="panel" *ngIf="previousReportYears.length">
+        <div class="section-heading">
+          <h2>Comparación de {{ monthName(month.from) }}</h2>
+          <button type="button" [attr.aria-expanded]="comparisonOpen" (click)="toggleComparison()">{{ comparisonOpen ? 'Ocultar comparación' : 'Comparar este mes' }}</button>
+        </div>
+        <ng-container *ngIf="comparisonOpen">
+          <div class="filters">
+            <label class="field">Año de comparación
+              <select [ngModel]="comparisonYears[0]" (ngModelChange)="setComparisonYear(0, $event)">
+                <option *ngFor="let year of previousReportYears" [ngValue]="year" [disabled]="year === comparisonYears[1]">{{ year }}</option>
+              </select>
+            </label>
+            <label class="field">Segundo año <span class="visually-hidden">opcional</span>
+              <select [ngModel]="comparisonYears[1]" (ngModelChange)="setComparisonYear(1, $event)">
+                <option [ngValue]="null">Ninguno</option>
+                <option *ngFor="let year of previousReportYears" [ngValue]="year" [disabled]="year === comparisonYears[0]">{{ year }}</option>
+              </select>
+            </label>
+          </div>
+          <p *ngIf="comparisonLoading" class="empty" role="status">Cargando comparación…</p>
+          <p *ngIf="comparisonError" class="notice error" role="alert">
+            {{ comparisonError }}
+            <button type="button" (click)="compareMonth()">Reintentar</button>
+          </p>
+          <p *ngIf="comparison.length && month.from === asOf.slice(0, 7) + '-01'">El mes en curso se compara hasta el mismo día de cada año.</p>
+          <app-amount-comparison-chart *ngIf="comparisonSeries.length" [series]="comparisonSeries"></app-amount-comparison-chart>
+          <div *ngIf="comparison.length" class="table-scroll">
+            <table aria-label="Comparación mensual por año">
+              <thead>
+                <tr><th scope="col">Año</th><th scope="col">Período</th><th scope="col">Monto</th><th scope="col">Variación del {{ amountYear }}</th><th scope="col">Detalle</th></tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let row of comparison; first as base">
+                  <th scope="row">{{ row.from | date:'yyyy':'UTC' }}</th>
+                  <td>{{ row.from | date:'dd/MM':'UTC' }} – {{ row.to | date:'dd/MM':'UTC' }}</td>
+                  <td><strong>{{ row.amount | currency:'PEN':'S/ ' }}</strong></td>
+                  <td>
+                    <ng-container *ngIf="base; else difference">Año base</ng-container>
+                    <ng-template #difference>
+                      {{ comparison[0].amount - row.amount | currency:'PEN':'S/ ' }}
+                      <small *ngIf="row.amount; else zeroBase" class="amount-variation" [class.amount-growth]="comparison[0].amount > row.amount"
+                        [class.amount-decline]="comparison[0].amount < row.amount">
+                        {{ comparison[0].amount > row.amount ? '+' : '' }}{{ comparisonVariation(row.amount) | percent:'1.0-1' }} vs. {{ row.from | date:'yyyy':'UTC' }}
+                      </small>
+                      <ng-template #zeroBase><small>Sin porcentaje · base de S/ 0</small></ng-template>
+                    </ng-template>
+                  </td>
+                  <td>
+                    <button type="button" class="text-button" [attr.aria-label]="'Ver movimientos de ' + (row.from | date:'yyyy':'UTC')" (click)="showAmountDetail(row)">Ver movimientos</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </ng-container>
+      </section>
+    </ng-container>
+
+    <section class="panel" *ngIf="annualMode ? amountBucket : data.count">
+      <div class="section-heading">
+        <div>
+          <h2>{{ amountMetric === 'contracted' ? 'Contratos del período' : 'Abonos registrados' }}</h2>
+          <p *ngIf="amountBucket as bucket">
+            {{ bucket.from | date:'dd/MM/yyyy':'UTC' }}<ng-container *ngIf="bucket.from !== bucket.to"> – {{ bucket.to | date:'dd/MM/yyyy':'UTC' }}</ng-container>
+          </p>
+        </div>
+        <button type="button" *ngIf="amountBucket && !annualMode" (click)="selectAmountBucket()">Ver todo el período</button>
+      </div>
+      <div *ngIf="amountLoading" class="empty" role="status">Cargando detalle…</div>
+      <ng-container *ngIf="!amountLoading && !amountError && amountReport as detail">
+        <p *ngIf="!detail.total" class="empty">No hay movimientos en este intervalo.</p>
+        <ng-container *ngIf="detail.total">
+          <div class="detail-metrics"><span>Subtotal de la selección <strong>{{ detail.detailAmount | currency:'PEN':'S/ ' }}</strong></span></div>
+          <p class="mobile-help">Desliza la tabla para ver todas las columnas.</p>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Contrato</th><th scope="col">Cliente</th>
+                  <th scope="col">{{ amountMetric === 'contracted' ? 'Fecha del evento' : 'Fecha del abono' }}</th>
+                  <th scope="col" *ngIf="amountMetric === 'collected'">Operación</th><th scope="col">Importe</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let item of detail.items">
+                  <td>{{ item.codContract }}</td><td>{{ item.customerName }}</td>
+                  <td>{{ item.date | date:'dd/MM/yyyy':'UTC' }}</td>
+                  <td *ngIf="amountMetric === 'collected'">{{ item.operation || '—' }}</td>
+                  <td><strong>{{ item.amount | currency:'PEN':'S/ ' }}</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pagination">
+            <small>{{ detail.total }} {{ amountMetric === 'contracted' ? 'contratos' : 'abonos' }} · Página {{ detail.page }} de {{ amountPages }}</small>
+            <div *ngIf="amountPages > 1">
+              <button type="button" (click)="loadAmounts(detail.page - 1, true)" [disabled]="detail.page <= 1">Anterior</button>
+              <button type="button" (click)="loadAmounts(detail.page + 1, true)" [disabled]="detail.page >= amountPages">Siguiente</button>
+            </div>
+          </div>
+        </ng-container>
+      </ng-container>
+    </section>
+    <p class="footnote">Se excluyen los contratos anulados.<ng-container *ngIf="amountMetric === 'collected'"> Los abonos requieren una fecha registrada para aparecer en el período.</ng-container></p>
+  </ng-container>
 </ng-template>

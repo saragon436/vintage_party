@@ -58,7 +58,7 @@ test('error de API, reintento y diseño móvil', async ({ page }) => {
   await page.screenshot({ path: '/private/tmp/vintage-reportes-mobile.png', fullPage: true });
 });
 
-test('sin permiso: oculta el tab, bloquea URL directa y rechaza ambas APIs', async ({ page, request }) => {
+test('sin permiso: oculta el tab, bloquea URL directa y rechaza las APIs de reportes', async ({ page, request }) => {
   const auth = await request.post('http://localhost:3001/auth', { data: { userName: 'e2e_restricted', password: 'Test1234!' } });
   expect(auth.ok()).toBeTruthy();
   const { token, user } = await auth.json();
@@ -66,6 +66,8 @@ test('sin permiso: oculta el tab, bloquea URL directa y rechaza ambas APIs', asy
   const headers = { Authorization: `Bearer ${token}` };
   const denied = await request.get('http://localhost:3001/reports/furniture/rotation?view=idle', { headers });
   expect(denied.status()).toBe(403);
+  const deniedAmounts = await request.get('http://localhost:3001/reports/amounts?from=2026-11-01&to=2026-11-30', { headers });
+  expect(deniedAmounts.status()).toBe(403);
   const deniedDetail = await request.get('http://localhost:3001/reports/furniture/000000000000000000000001/contracts?scope=past', { headers });
   expect(deniedDetail.status()).toBe(403);
   await page.goto('/login?redirect=%2Fdashboard%2Freports');

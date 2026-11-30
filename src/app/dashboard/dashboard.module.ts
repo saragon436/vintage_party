@@ -24,6 +24,7 @@ import { NgSelectModule } from '@ng-select/ng-select';
 // 👉 IMPORTAR DRAG & DROP
 import { DragDropModule } from '@angular/cdk/drag-drop';
 import { SharedModule } from '../shared/shared.module';
+import { AmountComparisonChartComponent } from './reports/amount-comparison-chart.component';
 import { ReportsComponent } from './reports/reports.component';
 
 @NgModule({
@@ -42,6 +43,7 @@ import { ReportsComponent } from './reports/reports.component';
     AuditLogComponent
   ],
   imports: [
+    AmountComparisonChartComponent,
     FurnitureMonthlyComponent,
     FurnitureRankingComponent,
     CommonModule,
