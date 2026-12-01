@@ -2,7 +2,7 @@ import { Component, EventEmitter, Input, Optional, Output, resolveForwardRef  } 
 import { CustomerService } from '../Servicios/customer.service';
 import { Router } from '@angular/router';
 import { AuthenticationToken } from '../Servicios/autentication-token.service'
-import { HttpHeaders } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import {NgbActiveModal, NgbModal, ModalDismissReasons} from '@ng-bootstrap/ng-bootstrap';
 import { ConfirmDialogService } from '../shared/confirm-dialog/confirm-dialog.service';
@@ -45,6 +45,7 @@ export class CustomerComponent {
   phone='';
   idItemDelete='';
   isSubmitting=false;
+  documentError = '';
   searchValue='';
   ngOnInit() {
     if (this.activeModal && this.quickAddName) {
@@ -91,6 +92,7 @@ export class CustomerComponent {
   }
 
   findCustomerById(valor:string){
+    this.documentError = '';
     this.customer.forEach((response)=>{
       if(response.documentNumber==valor){
         this._id=response._id;
@@ -126,6 +128,7 @@ export class CustomerComponent {
   }
 
   onSubmitAdd(){
+    this.documentError = '';
     this.condicion=true;
     this.mostrarBotones=true;
   }
@@ -135,6 +138,7 @@ export class CustomerComponent {
       return;
     }
     this.isSubmitting=true;
+    this.documentError = '';
     var payload = {
       name : this.name,
       documentNumber : this.documentNumber,
@@ -163,16 +167,8 @@ export class CustomerComponent {
         this.condicion=false;
         this.mostrarBotones=true;
       },
-      (error) => {
-        this.isSubmitting=false;
-        if( error.status === 401){
-
-          console.log('usuario o claves incorrectos');
-
-        }else{
-          console.log('error desconocido en el login');
-        }
-      });
+      error => this.handleSaveError(error, payload.documentNumber)
+    );
 
   }
 
@@ -188,6 +184,7 @@ export class CustomerComponent {
       return;
     }
     this.isSubmitting=true;
+    this.documentError = '';
     var payload = {
       _id: this._id,
       name : this.name,
@@ -212,20 +209,24 @@ export class CustomerComponent {
         this.condicion=false;
         this.mostrarBotones=true;
       },
-      (error) => {
-        this.isSubmitting=false;
-        if( error.status === 401){
-
-          console.log('usuario o claves incorrectos');
-
-        }else{
-          console.log('error desconocido en el login');
-        }
-      });
+      error => this.handleSaveError(error, payload.documentNumber)
+    );
 
   }
 
+  private handleSaveError(error: HttpErrorResponse, submittedDocument: string): void {
+    this.isSubmitting = false;
+    if (error.status === 409) {
+      if (this.documentNumber === submittedDocument) {
+        this.documentError = 'Ya existe un cliente con este número de documento.';
+      }
+    } else {
+      console.error('No se pudo guardar el cliente', error);
+    }
+  }
+
   onSubmitExit(){
+    this.documentError = '';
     if (this.activeModal) {
       this.activeModal.dismiss('Cross click');
       return;

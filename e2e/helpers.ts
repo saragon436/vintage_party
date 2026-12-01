@@ -41,10 +41,10 @@ export async function selectFromNgSelect(page: Page, index: number, searchText: 
     await page.locator('.ng-option', { hasText: searchText }).first().click();
 }
 
-export async function login(page: Page) {
+export async function login(page: Page, credentials = E2E_USER) {
     await page.goto('/login');
-    await page.locator('input[name="email"]').fill(E2E_USER.userName);
-    await page.locator('input[name="password"]').fill(E2E_USER.password);
+    await page.locator('input[name="email"]').fill(credentials.userName);
+    await page.locator('input[name="password"]').fill(credentials.password);
     await page.locator('button[type="submit"]').click();
     await page.waitForURL('**/dashboard');
 }

@@ -21,8 +21,12 @@
     <div class="col-lg-4">
       <div class="input-group">
         <label class="input-group-text" for="documentNumber" id="nombreA">DNI/RUC/CE</label>
-        <input type="text" class="form-control" [(ngModel)]="documentNumber" maxlength="11" name="documentNumber" placeholder="DNI/RUC/CE">
+        <input type="text" class="form-control" id="documentNumber" [(ngModel)]="documentNumber" maxlength="11"
+          name="documentNumber" placeholder="DNI/RUC/CE" (ngModelChange)="documentError = ''"
+          [class.is-invalid]="documentError" [attr.aria-invalid]="documentError ? 'true' : null"
+          [attr.aria-describedby]="documentError ? 'customer-document-error' : null">
       </div>
+      <p id="customer-document-error" class="invalid-feedback d-block" *ngIf="documentError" role="alert">{{ documentError }}</p>
     </div>
     <div class="col-lg-4">
       <div class="input-group">
