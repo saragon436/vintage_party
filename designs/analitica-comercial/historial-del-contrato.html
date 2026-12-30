@@ -1,0 +1,85 @@
+<div id="vista-historial-contrato" class="viz-dotted-background">
+  <section aria-labelledby="historial-contrato-titulo">
+    <header>
+      <div>
+        <p class="contexto">Contrato 2026-0000000128 · Ejemplo</p>
+        <h2 id="historial-contrato-titulo">Historial del contrato</h2>
+      </div>
+      <div class="estado">Estado actual <strong>Pagado</strong></div>
+    </header>
+    <ol>
+      <li>
+        <time datetime="2026-11-23T09:15:00-05:00">23 nov · 09:15</time>
+        <div><strong>Contrato creado</strong><p>Ana Torres · Desde cotización</p></div>
+      </li>
+      <li>
+        <time datetime="2026-11-23T11:40:00-05:00">23 nov · 11:40</time>
+        <div><strong>Contrato editado</strong><p>Luis Vega · Detalle del cambio no disponible</p></div>
+      </li>
+      <li>
+        <time datetime="2026-11-24T10:15:00-05:00">24 nov · 10:15</time>
+        <div><strong>Primer abono registrado</strong><p>Luis Vega · S/ 450</p></div>
+      </li>
+      <li>
+        <time datetime="2026-11-27T16:30:00-05:00">27 nov · 16:30</time>
+        <div><strong>Pago completado</strong><p>Marta Ruiz · Saldo S/ 0</p></div>
+      </li>
+    </ol>
+    <footer><span>Tiempo hasta el primer abono</span><strong>25 h</strong></footer>
+  </section>
+</div>
+<style>
+  #vista-historial-contrato {
+    padding: clamp(8px, 3vw, 24px);
+    color-scheme: light dark;
+    font: 400 14px/1.45 system-ui, sans-serif;
+    color: light-dark(#25324e, #edf1fb);
+  }
+  #vista-historial-contrato section {
+    --linea: light-dark(#d7deeb, #3b4963);
+    --texto-secundario: light-dark(#53617c, #b6c2da);
+    --marca: light-dark(#4358ae, #a8b8ff);
+    max-width: 590px;
+    margin-inline: auto;
+    padding: clamp(16px, 4vw, 26px);
+    border: 1px solid var(--linea);
+    border-radius: 14px;
+    background: light-dark(#fff, #1b2335);
+  }
+  #vista-historial-contrato header,
+  #vista-historial-contrato footer {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+  }
+  #vista-historial-contrato h2 { margin: 4px 0 0; font-size: 22px; }
+  #vista-historial-contrato p { margin: 0; color: var(--texto-secundario); }
+  #vista-historial-contrato .estado { color: var(--texto-secundario); }
+  #vista-historial-contrato .estado strong { color: light-dark(#196148, #91dbc0); margin-inline-start: 4px; }
+  #vista-historial-contrato ol { margin: 22px 0 18px; padding: 0; list-style: none; }
+  #vista-historial-contrato li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 2px 12px;
+    padding: 0 0 16px 18px;
+    border-inline-start: 1px solid var(--linea);
+  }
+  #vista-historial-contrato li:last-child { border-color: transparent; padding-bottom: 0; }
+  #vista-historial-contrato li::before {
+    content: "";
+    position: absolute;
+    inset: 6px auto auto -5px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--marca);
+  }
+  #vista-historial-contrato time { color: var(--texto-secundario); font-variant-numeric: tabular-nums; }
+  #vista-historial-contrato footer { border-top: 1px solid var(--linea); padding-top: 13px; }
+  @media (max-width: 440px) {
+    #vista-historial-contrato li { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

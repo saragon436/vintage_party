@@ -157,10 +157,11 @@ export class AccessoryComponent {
         "Ancho": item.width,
         "Diametro": item.diameter, // O ajusta según el valor específico que necesites
         "Stock": item.stock, // O ajusta según el valor específico que necesites
-        "Precio": item.price
+        "Precio": item.price,
+        "Almacén": `Almacén ${item.warehouse ?? 1}` // registros antiguos sin almacén = 1
       });
     });
-    const headers = ['Id','Descripcion','Color',"Diseño","Largo",'Profundidad','Alto','Ancho','Diametro','Stock','Precio'];
+    const headers = ['Id','Descripcion','Color',"Diseño","Largo",'Profundidad','Alto','Ancho','Diametro','Stock','Precio','Almacén'];
 
     const worksheet = XLSX.utils.json_to_sheet(listExport);
     XLSX.utils.sheet_add_json(worksheet, listExport, { header: headers, skipHeader: true, origin: 'A2'});

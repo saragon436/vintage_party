@@ -1,0 +1,61 @@
+<section id="actividad-comercial-por-usuario" data-viz-composition>
+  <p class="text-muted">Datos de ejemplo · Octubre de 2026</p>
+  <div data-viz-container></div>
+  <script type="application/json" data-viz-chart>
+    {
+      "charts": [
+        {
+          "id": "cotizaciones-por-autor",
+          "title": "Resultado de las cotizaciones",
+          "description": "Por usuario que creó la cotización en octubre",
+          "height": 228,
+          "spec": {
+            "type": "horizontalStackedBar",
+            "y": "Usuario",
+            "x": ["Con contrato no anulado", "Pendientes", "Otras sin contrato vigente"],
+            "xLabel": "Cotizaciones",
+            "xDomain": [0, 50],
+            "showValues": true,
+            "showLegend": true,
+            "valueDecimals": 0
+          },
+          "columns": ["Usuario", "Con contrato no anulado", "Pendientes", "Otras sin contrato vigente"],
+          "rows": [
+            ["Ana", 24, 20, 4],
+            ["Luis", 18, 9, 3],
+            ["Marta", 12, 12, 0]
+          ]
+        },
+        {
+          "id": "contratos-por-registrador",
+          "title": "Contratos registrados",
+          "description": "Por usuario que registró el contrato en octubre · Se excluyen anulados",
+          "height": 228,
+          "spec": {
+            "type": "horizontalStackedBar",
+            "y": "Usuario",
+            "x": ["Desde cotización", "Directos"],
+            "xLabel": "Contratos",
+            "xDomain": [0, 50],
+            "showValues": true,
+            "showLegend": true,
+            "valueDecimals": 0,
+            "colors": { "Desde cotización": "var(--chart-4)", "Directos": "var(--chart-5)" }
+          },
+          "columns": ["Usuario", "Desde cotización", "Directos"],
+          "rows": [
+            ["Ana", 20, 6],
+            ["Luis", 23, 3],
+            ["Marta", 11, 8]
+          ]
+        }
+      ]
+    }
+  </script>
+</section>
+<script type="module">
+  import { mountChart } from "https://persistent.oaistatic.com/plugins/visualize/charts/1.2.3/element.js";
+  const root = document.getElementById("actividad-comercial-por-usuario");
+  const config = JSON.parse(root.querySelector("[data-viz-chart]").textContent);
+  mountChart(root.querySelector("[data-viz-container]"), config);
+</script>

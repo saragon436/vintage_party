@@ -1,0 +1,70 @@
+<div id="efectividad-del-seguimiento" class="viz-dotted-background">
+  <section aria-labelledby="seguimiento-titulo">
+    <header>
+      <h2 id="seguimiento-titulo">Efectividad del seguimiento</h2>
+      <p>Datos de ejemplo · Contratos asignados del 16 al 22 nov</p>
+    </header>
+    <table aria-label="Seguimiento y primer abono dentro de 7 días por responsable">
+      <thead>
+        <tr><th scope="col">Responsable</th><th scope="col">Asignados</th><th scope="col">Con intento de contacto</th><th scope="col">Primer abono en 7 días</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">Ana Torres</th><td>20</td><td>17</td><td><strong>60 %</strong><small>12 de 20</small></td></tr>
+        <tr><th scope="row">Luis Vega</th><td>20</td><td>18</td><td><strong>40 %</strong><small>8 de 20</small></td></tr>
+        <tr><th scope="row">Marta Ruiz</th><td>16</td><td>12</td><td><strong>50 %</strong><small>8 de 16</small></td></tr>
+      </tbody>
+    </table>
+    <details open>
+      <summary><strong>Ver seguimiento de un contrato</strong><span>Luis Vega · 2026-0000000134</span></summary>
+      <ol>
+        <li><time datetime="2026-11-20T10:00:00-05:00">20 nov · 10:00</time><div><strong>WhatsApp · Sin respuesta</strong><p>Luis envió los datos para el abono.</p></div></li>
+        <li><time datetime="2026-11-23T11:30:00-05:00">23 nov · 11:30</time><div><strong>Llamada · Cliente respondió</strong><p>El cliente pidió confirmar el horario de entrega.</p></div></li>
+      </ol>
+      <footer><strong>Próxima acción</strong><span>Confirmar horario · 24 nov</span><span class="vencido">Vencida · Sin abono</span></footer>
+    </details>
+  </section>
+</div>
+<style>
+  #efectividad-del-seguimiento {
+    padding: clamp(8px, 3vw, 24px);
+    color-scheme: light dark;
+    font: 400 14px/1.45 system-ui, sans-serif;
+    color: light-dark(#25324e, #edf1fb);
+  }
+  #efectividad-del-seguimiento section {
+    --linea: light-dark(#d7deeb, #3b4963);
+    --secundario: light-dark(#53617c, #b6c2da);
+    --enlace: light-dark(#394e9e, #b1bfff);
+    max-width: 650px;
+    margin-inline: auto;
+    padding: clamp(12px, 4vw, 24px);
+    border: 1px solid var(--linea);
+    border-radius: 14px;
+    background: light-dark(#fff, #1b2335);
+  }
+  #efectividad-del-seguimiento h2 { margin: 0 0 4px; font-size: 21px; }
+  #efectividad-del-seguimiento p { margin: 0; color: var(--secundario); }
+  #efectividad-del-seguimiento table {
+    width: 100%;
+    margin: 16px 0;
+    border-collapse: collapse;
+    text-align: start;
+    font-variant-numeric: tabular-nums;
+  }
+  #efectividad-del-seguimiento th,
+  #efectividad-del-seguimiento td { padding: 7px 6px; border-bottom: 1px solid var(--linea); text-align: start; }
+  #efectividad-del-seguimiento thead th { color: var(--secundario); font-size: 12px; vertical-align: bottom; }
+  #efectividad-del-seguimiento td small { display: block; color: var(--secundario); }
+  #efectividad-del-seguimiento summary { padding-block: 8px; color: var(--enlace); }
+  #efectividad-del-seguimiento summary span { display: block; margin-left: 17px; color: var(--secundario); }
+  #efectividad-del-seguimiento ol { list-style: none; margin: 8px 0 16px; padding: 0; }
+  #efectividad-del-seguimiento li { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 2px 10px; padding: 8px 0; }
+  #efectividad-del-seguimiento time { color: var(--secundario); }
+  #efectividad-del-seguimiento footer { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-top: 12px; border-top: 1px solid var(--linea); }
+  #efectividad-del-seguimiento .vencido { color: light-dark(#882f21, #ffab97); }
+  @media (max-width: 410px) {
+    #efectividad-del-seguimiento li { grid-template-columns: minmax(0, 1fr); }
+    #efectividad-del-seguimiento th,
+    #efectividad-del-seguimiento td { padding-inline: 3px; }
+  }
+</style>
